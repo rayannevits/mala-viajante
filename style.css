@@ -1161,3 +1161,75 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* Lista de viagens em grupo salvas */
+.saved-trips-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.28);
+  text-align: left;
+}
+
+.saved-trips-title {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 800;
+  margin-bottom: 8px;
+  opacity: 0.95;
+}
+
+.saved-trips-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.saved-trip-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #2b2d42;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  padding: 5px 10px 5px 12px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s;
+}
+
+.saved-trip-chip:hover {
+  transform: translateY(-1px);
+}
+
+.saved-trip-chip.active {
+  background: #ffe66d;
+  border-color: #2b2d42;
+}
+
+.saved-trip-code {
+  font-size: 0.72rem;
+  opacity: 0.7;
+  font-weight: 700;
+}
+
+.saved-trip-remove {
+  border: none;
+  background: rgba(43, 45, 66, 0.12);
+  color: #2b2d42;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.saved-trip-remove:hover {
+  background: #e63946;
+  color: #ffffff;
+}

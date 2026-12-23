@@ -29,6 +29,7 @@ const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
 
 const STORAGE_PERSONAL_KEY = "mala_praia_personal_v2";
+const STORAGE_TRIPS_KEY = "mala_praia_saved_trips_v1";
 
 const CATEGORIES = [
   { id: "roupas", name: "Roupas", icon: "👗", color: "#ff5d8f", soft: "#fff0f5" },
@@ -78,6 +79,8 @@ let selectedBagFilter = "all";
 let state = loadLocalState(STORAGE_PERSONAL_KEY);
 let unsubscribeDb = null;
 let unsubscribeProfile = null;
+let savedTrips = loadLocalSavedTrips();
+let unsubscribeSavedTrips = null;
 
 // Elementos da interface (Topo e Conta)
 const authOpenBtn = document.getElementById("auth-open-btn");
@@ -134,6 +137,8 @@ const currentRoomLabel = document.getElementById("current-room-label");
 const editTripNameBtn = document.getElementById("edit-trip-name-btn");
 const copyLinkBtn = document.getElementById("copy-link-btn");
 const syncStatus = document.getElementById("sync-status");
+const savedTripsBox = document.getElementById("saved-trips-box");
+const savedTripsList = document.getElementById("saved-trips-list");
 
 // Elementos das listas
 const form = document.getElementById("item-form");
@@ -500,6 +505,113 @@ function updatePersonalSyncBadge() {
 }
 
 // =======================================================
+// VIAGENS EM GRUPO SALVAS (HISTÓRICO SINCRONIZADO)
+// =======================================================
+function loadLocalSavedTrips() {
+  try {
+    const raw = localStorage.getItem(STORAGE_TRIPS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveTripsList() {
+  localStorage.setItem(STORAGE_TRIPS_KEY, JSON.stringify(savedTrips));
+  if (currentUser) {
+    set(ref(db, `usuarios/${currentUser.uid}/viagensGrupo`), savedTrips);
+  }
+}
+
+function rememberTrip(code, tripName) {
+  if (!code) return;
+  const cleanName = (tripName || `Viagem ${code}`).trim();
+  const existing = savedTrips.find((t) => t.code === code);
+  if (existing && existing.tripName === cleanName) {
+    renderSavedTrips();
+    return;
+  }
+  savedTrips = [
+    { code, tripName: cleanName },
+    ...savedTrips.filter((t) => t.code !== code)
+  ].slice(0, 15);
+  saveTripsList();
+  renderSavedTrips();
+}
+
+function removeSavedTrip(code) {
+  savedTrips = savedTrips.filter((t) => t.code !== code);
+  saveTripsList();
+  renderSavedTrips();
+}
+
+function renderSavedTrips() {
+  savedTripsList.innerHTML = "";
+  if (!savedTrips.length) {
+    savedTripsBox.classList.add("hidden");
+    return;
+  }
+
+  savedTripsBox.classList.remove("hidden");
+  savedTrips.forEach((trip) => {
+    const chip = document.createElement("div");
+    chip.className = `saved-trip-chip ${currentRoom === trip.code ? "active" : ""}`;
+    chip.role = "button";
+    chip.tabIndex = 0;
+
+    const label = document.createElement("span");
+    label.textContent = `🌴 ${trip.tripName}`;
+
+    const codeTag = document.createElement("span");
+    codeTag.className = "saved-trip-code";
+    codeTag.textContent = trip.code;
+
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "saved-trip-remove";
+    removeBtn.title = "Remover da lista";
+    removeBtn.textContent = "×";
+    removeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      removeSavedTrip(trip.code);
+    });
+
+    chip.addEventListener("click", () => subscribeToRoom(trip.code));
+    chip.append(label, codeTag, removeBtn);
+    savedTripsList.appendChild(chip);
+  });
+}
+
+function connectSavedTrips() {
+  if (unsubscribeSavedTrips) {
+    unsubscribeSavedTrips();
+    unsubscribeSavedTrips = null;
+  }
+
+  if (!currentUser) {
+    savedTrips = loadLocalSavedTrips();
+    renderSavedTrips();
+    return;
+  }
+
+  const tripsRef = ref(db, `usuarios/${currentUser.uid}/viagensGrupo`);
+  unsubscribeSavedTrips = onValue(tripsRef, (snapshot) => {
+    const data = snapshot.val();
+    if (Array.isArray(data)) {
+      savedTrips = data;
+      localStorage.setItem(STORAGE_TRIPS_KEY, JSON.stringify(savedTrips));
+      renderSavedTrips();
+    } else if (savedTrips.length > 0) {
+      set(tripsRef, savedTrips);
+      renderSavedTrips();
+    } else {
+      renderSavedTrips();
+    }
+  });
+}
+
+// =======================================================
 // UTILITÁRIOS DE BOLSAS, VIAGENS EM GRUPO E BANCO DE DADOS
 // =======================================================
 function sanitizeRoomCode(raw) {
@@ -652,6 +764,7 @@ function subscribeToRoom(cleanCode) {
       };
     }
     currentTripNameEl.textContent = `🌴 ${state.tripName}`;
+    rememberTrip(cleanCode, state.tripName);
     render();
   });
 }
@@ -734,6 +847,7 @@ function switchMode(newMode) {
     connectPersonalData();
   } else {
     updatePersonalSyncBadge();
+    renderSavedTrips();
     if (currentRoom) {
       subscribeToRoom(currentRoom);
     } else {
@@ -1151,6 +1265,7 @@ editTripNameBtn.addEventListener("click", () => {
   if (updated && updated.trim()) {
     state.tripName = updated.trim();
     currentTripNameEl.textContent = `🌴 ${state.tripName}`;
+    rememberTrip(currentRoom, state.tripName);
     saveState();
   }
 });
@@ -1182,6 +1297,7 @@ if (initialRoom) {
 onAuthStateChanged(auth, (user) => {
   currentUser = user;
   connectUserProfile();
+  connectSavedTrips();
 
   if (mode === "group" && (currentRoom || initialRoom)) {
     if (!unsubscribeDb) joinExistingRoom(currentRoom || initialRoom, true);

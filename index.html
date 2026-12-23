@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="Mala Viajante" />
   <title>Mala Viajante 🌴</title>
 
-  <link rel="icon" type="image/svg+xml" href="icon.png" />
+  <link rel="icon" type="image/png" href="icon.png" />
   <link rel="apple-touch-icon" href="icon.png" />
   <link rel="manifest" href="manifest.json" />
 
@@ -106,6 +106,12 @@
           </div>
         </div>
         <p id="sync-status" class="sync-status"></p>
+
+        <!-- Lista de viagens salvas -->
+        <div id="saved-trips-box" class="saved-trips-box hidden">
+          <span class="saved-trips-title">📌 Suas viagens em grupo:</span>
+          <div id="saved-trips-list" class="saved-trips-list"></div>
+        </div>
       </div>
 
       <!-- Barra de progresso -->
@@ -274,7 +280,7 @@
 
       <form id="auth-form" class="auth-form">
         <div id="auth-name-group" class="hidden">
-          <input type="text" id="auth-name" placeholder="Seu nome (ex: Maria)" autocomplete="name" />
+          <input type="text" id="auth-name" placeholder="Seu nome (ex Anna)" autocomplete="name" />
         </div>
         <input type="email" id="auth-email" placeholder="Seu e-mail" autocomplete="email" required />
         <input type="password" id="auth-password" placeholder="Sua senha (mín. 6 caracteres)" autocomplete="current-password" minlength="6" required />
@@ -287,4 +293,3 @@
   </div>
 </body>
 </html>
-
