@@ -44,5 +44,5 @@ mala-viajante/
 ├── script.js       # Lógica do checklist, perfil, autenticação e Firebase
 ├── manifest.json   # Configurações de instalação do PWA
 ├── sw.js           # Service Worker
-└── icon.svg        # Ícone da aplicação
+└── icon.png        # Ícone da aplicação
 
