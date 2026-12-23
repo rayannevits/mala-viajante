@@ -67,6 +67,8 @@ const DEFAULT_ITEMS = [
 
 // Estado principal
 let currentUser = null;
+let userProfile = { displayName: "", photoData: "", photoRemoved: false };
+let pendingPhotoData = undefined; // undefined = sem alteração | "" = remover | "data:image..." = nova foto
 let authModalMode = "login"; // "login" | "signup"
 let mode = "personal"; // "personal" | "group"
 let currentRoom = "";
@@ -75,15 +77,32 @@ let currentFilter = "all";
 let selectedBagFilter = "all";
 let state = loadLocalState(STORAGE_PERSONAL_KEY);
 let unsubscribeDb = null;
+let unsubscribeProfile = null;
 
-// Elementos da interface
+// Elementos da interface (Topo e Conta)
 const authOpenBtn = document.getElementById("auth-open-btn");
 const userChip = document.getElementById("user-chip");
-const userAvatar = document.getElementById("user-avatar");
+const userAvatarImg = document.getElementById("user-avatar-img");
+const userAvatarLetter = document.getElementById("user-avatar-letter");
 const userNameEl = document.getElementById("user-name");
 const logoutBtn = document.getElementById("logout-btn");
 const personalSyncBadge = document.getElementById("personal-sync-badge");
 
+// Elementos da aba lateral de Perfil
+const profileBackdrop = document.getElementById("profile-drawer-backdrop");
+const profileDrawer = document.getElementById("profile-drawer");
+const profileCloseBtn = document.getElementById("profile-close-btn");
+const drawerAvatarImg = document.getElementById("drawer-avatar-img");
+const drawerAvatarLetter = document.getElementById("drawer-avatar-letter");
+const profilePhotoInput = document.getElementById("profile-photo-input");
+const profileRemovePhotoBtn = document.getElementById("profile-remove-photo-btn");
+const profileForm = document.getElementById("profile-form");
+const profileNameInput = document.getElementById("profile-name-input");
+const profileEmailDisplay = document.getElementById("profile-email-display");
+const profileSaveBtn = document.getElementById("profile-save-btn");
+const profileFeedback = document.getElementById("profile-feedback");
+
+// Elementos do modal de login
 const authModal = document.getElementById("auth-modal");
 const authCloseBtn = document.getElementById("auth-close-btn");
 const authTabLogin = document.getElementById("auth-tab-login");
@@ -98,6 +117,7 @@ const authSubmitBtn = document.getElementById("auth-submit-btn");
 const forgotPasswordBtn = document.getElementById("forgot-password-btn");
 const authFeedback = document.getElementById("auth-feedback");
 
+// Elementos do app
 const modePersonalBtn = document.getElementById("mode-personal-btn");
 const modeGroupBtn = document.getElementById("mode-group-btn");
 const groupPanel = document.getElementById("group-panel");
@@ -130,6 +150,215 @@ const bagSummaryChips = document.getElementById("bag-summary-chips");
 const filterButtons = document.querySelectorAll(".filter-btn");
 const viewButtons = document.querySelectorAll(".view-btn");
 const counterButtons = document.querySelectorAll(".counter-btn");
+
+// =======================================================
+// PERFIL E ABA LATERAL (NOME + FOTO)
+// =======================================================
+function getEffectiveName(user) {
+  if (!user) return "";
+  return (
+    userProfile.displayName ||
+    user.displayName ||
+    (user.email ? user.email.split("@")[0] : "Viajante")
+  );
+}
+
+function getEffectivePhoto(user) {
+  if (!user) return "";
+  if (userProfile.photoData) return userProfile.photoData;
+  if (userProfile.photoRemoved) return "";
+  return user.photoURL || "";
+}
+
+function applyAvatar(imgEl, letterEl, photoSrc, displayName) {
+  const initial = (displayName || "V").trim().charAt(0).toUpperCase();
+  letterEl.textContent = initial;
+
+  if (photoSrc) {
+    imgEl.src = photoSrc;
+    imgEl.classList.remove("hidden");
+    letterEl.classList.add("hidden");
+  } else {
+    imgEl.removeAttribute("src");
+    imgEl.classList.add("hidden");
+    letterEl.classList.remove("hidden");
+  }
+}
+
+function setProfileFeedback(message, type = "") {
+  profileFeedback.textContent = message;
+  profileFeedback.className = `auth-feedback ${type}`;
+}
+
+function updateDrawerPreview(photoSrc, displayName) {
+  applyAvatar(drawerAvatarImg, drawerAvatarLetter, photoSrc, displayName);
+  profileRemovePhotoBtn.classList.toggle("hidden", !photoSrc);
+}
+
+function openProfileDrawer() {
+  if (!currentUser) return;
+  pendingPhotoData = undefined;
+  const currentName = getEffectiveName(currentUser);
+  const currentPhoto = getEffectivePhoto(currentUser);
+
+  profileNameInput.value = currentName;
+  profileEmailDisplay.textContent = currentUser.email || "";
+  profilePhotoInput.value = "";
+  setProfileFeedback("");
+  updateDrawerPreview(currentPhoto, currentName);
+
+  profileBackdrop.classList.remove("hidden");
+  profileDrawer.classList.add("open");
+  profileDrawer.setAttribute("aria-hidden", "false");
+}
+
+function closeProfileDrawer() {
+  profileDrawer.classList.remove("open");
+  profileDrawer.setAttribute("aria-hidden", "true");
+  profileBackdrop.classList.add("hidden");
+  pendingPhotoData = undefined;
+  setProfileFeedback("");
+}
+
+function compressImageFile(file, size = 240) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+
+        // Recorte quadrado centralizado para não distorcer a foto
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        resolve(canvas.toDataURL("image/jpeg", 0.8));
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function clearProfileListener() {
+  if (unsubscribeProfile) {
+    unsubscribeProfile();
+    unsubscribeProfile = null;
+  }
+}
+
+function connectUserProfile() {
+  clearProfileListener();
+  userProfile = { displayName: "", photoData: "", photoRemoved: false };
+
+  if (!currentUser) {
+    updateUserHeader(null);
+    return;
+  }
+
+  const profileRef = ref(db, `usuarios/${currentUser.uid}/perfil`);
+  unsubscribeProfile = onValue(profileRef, (snapshot) => {
+    const data = snapshot.val();
+    userProfile = {
+      displayName: data?.displayName || "",
+      photoData: data?.photoData || "",
+      photoRemoved: Boolean(data?.photoRemoved)
+    };
+    updateUserHeader(currentUser);
+  });
+}
+
+userChip.addEventListener("click", openProfileDrawer);
+profileCloseBtn.addEventListener("click", closeProfileDrawer);
+profileBackdrop.addEventListener("click", closeProfileDrawer);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && profileDrawer.classList.contains("open")) {
+    closeProfileDrawer();
+  }
+});
+
+profilePhotoInput.addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  if (!file.type.startsWith("image/")) {
+    setProfileFeedback("Escolha um arquivo de imagem (JPG, PNG ou WebP).", "error");
+    return;
+  }
+
+  try {
+    setProfileFeedback("Preparando foto...", "");
+    pendingPhotoData = await compressImageFile(file, 240);
+    updateDrawerPreview(pendingPhotoData, profileNameInput.value || getEffectiveName(currentUser));
+    setProfileFeedback("Prévia atualizada — clique em Salvar alterações.", "ok");
+  } catch {
+    setProfileFeedback("Não foi possível carregar essa imagem.", "error");
+  }
+});
+
+profileRemovePhotoBtn.addEventListener("click", () => {
+  pendingPhotoData = "";
+  profilePhotoInput.value = "";
+  updateDrawerPreview("", profileNameInput.value || getEffectiveName(currentUser));
+  setProfileFeedback("Foto removida — clique em Salvar alterações.", "");
+});
+
+profileNameInput.addEventListener("input", () => {
+  const previewPhoto =
+    pendingPhotoData !== undefined ? pendingPhotoData : getEffectivePhoto(currentUser);
+  updateDrawerPreview(previewPhoto, profileNameInput.value || "V");
+});
+
+profileForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!currentUser) return;
+
+  const newName = profileNameInput.value.trim();
+  if (!newName) {
+    setProfileFeedback("Digite um nome para o seu perfil.", "error");
+    return;
+  }
+
+  const finalPhotoData =
+    pendingPhotoData !== undefined ? pendingPhotoData : userProfile.photoData;
+  const finalPhotoRemoved =
+    pendingPhotoData === ""
+      ? true
+      : pendingPhotoData
+      ? false
+      : userProfile.photoRemoved;
+
+  profileSaveBtn.disabled = true;
+  setProfileFeedback("Salvando...", "");
+
+  try {
+    await updateProfile(currentUser, { displayName: newName });
+    await set(ref(db, `usuarios/${currentUser.uid}/perfil`), {
+      displayName: newName,
+      photoData: finalPhotoData || "",
+      photoRemoved: finalPhotoRemoved
+    });
+
+    userProfile = {
+      displayName: newName,
+      photoData: finalPhotoData || "",
+      photoRemoved: finalPhotoRemoved
+    };
+    pendingPhotoData = undefined;
+    updateUserHeader(currentUser);
+    setProfileFeedback("✓ Perfil atualizado com sucesso!", "ok");
+  } catch {
+    setProfileFeedback("Erro ao salvar perfil. Tente novamente.", "error");
+  } finally {
+    profileSaveBtn.disabled = false;
+  }
+});
 
 // =======================================================
 // AUTENTICAÇÃO (GOOGLE + E-MAIL E SENHA)
@@ -204,7 +433,11 @@ authForm.addEventListener("submit", async (e) => {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       if (name) {
         await updateProfile(cred.user, { displayName: name });
-        updateUserHeader(cred.user);
+        await set(ref(db, `usuarios/${cred.user.uid}/perfil`), {
+          displayName: name,
+          photoData: "",
+          photoRemoved: false
+        });
       }
     } else {
       await signInWithEmailAndPassword(auth, email, password);
@@ -229,13 +462,17 @@ forgotPasswordBtn.addEventListener("click", async () => {
   }
 });
 
-logoutBtn.addEventListener("click", () => signOut(auth));
+logoutBtn.addEventListener("click", () => {
+  closeProfileDrawer();
+  signOut(auth);
+});
 
 function updateUserHeader(user) {
   if (user) {
-    const label = user.displayName || user.email.split("@")[0];
+    const label = getEffectiveName(user);
+    const photo = getEffectivePhoto(user);
     userNameEl.textContent = label;
-    userAvatar.textContent = label.charAt(0).toUpperCase();
+    applyAvatar(userAvatarImg, userAvatarLetter, photo, label);
     authOpenBtn.classList.add("hidden");
     userChip.classList.remove("hidden");
   } else {
@@ -342,7 +579,6 @@ function connectPersonalData() {
       localStorage.setItem(STORAGE_PERSONAL_KEY, JSON.stringify(state));
       render();
     } else {
-      // Primeira vez logando: sobe a lista local atual para a conta na nuvem
       const initial = loadLocalState(STORAGE_PERSONAL_KEY);
       state = initial;
       set(userRef, initial);
@@ -841,7 +1077,7 @@ if (initialRoom) {
 
 onAuthStateChanged(auth, (user) => {
   currentUser = user;
-  updateUserHeader(user);
+  connectUserProfile();
 
   if (mode === "group" && (currentRoom || initialRoom)) {
     if (!unsubscribeDb) enterRoom(currentRoom || initialRoom, false);
@@ -849,4 +1085,3 @@ onAuthStateChanged(auth, (user) => {
     connectPersonalData();
   }
 });
-

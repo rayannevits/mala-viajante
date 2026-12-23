@@ -65,38 +65,51 @@ body {
 .user-chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   background: rgba(255, 255, 255, 0.25);
-  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.48);
   backdrop-filter: blur(8px);
   border-radius: 999px;
-  padding: 5px 8px 5px 6px;
+  padding: 5px 13px 5px 6px;
+  font-family: inherit;
   font-weight: 800;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+}
+
+.user-chip:hover {
+  background: rgba(255, 255, 255, 0.38);
+  transform: translateY(-1px);
 }
 
 .user-avatar {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: #ffffff;
   color: #ff5d8f;
   display: grid;
   place-items: center;
   font-weight: 800;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
+  overflow: hidden;
+  flex-shrink: 0;
 }
 
-.btn-logout {
-  background: rgba(43, 45, 66, 0.78);
-  color: #ffffff;
-  border: none;
-  border-radius: 999px;
-  padding: 4px 11px;
-  font-family: inherit;
-  font-weight: 800;
-  font-size: 0.78rem;
-  cursor: pointer;
+.user-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.user-menu-dots {
+  font-size: 1.15rem;
+  line-height: 1;
+  opacity: 0.9;
+  padding-left: 2px;
 }
 
 .hero-content {
@@ -684,6 +697,209 @@ body {
   font-size: 0.9rem;
   font-style: italic;
   padding: 8px 4px;
+}
+
+/* =======================================================
+   ABA LATERAL DE PERFIL (DRAWER)
+   ======================================================= */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(43, 45, 66, 0.48);
+  backdrop-filter: blur(3px);
+  z-index: 1090;
+}
+
+.profile-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  height: 100vh;
+  width: min(360px, 90vw);
+  background: #ffffff;
+  box-shadow: -12px 0 36px rgba(43, 45, 66, 0.2);
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(105%);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.profile-drawer.open {
+  transform: translateX(0);
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 22px;
+  border-bottom: 1px solid #f0ece6;
+}
+
+.drawer-header h2 {
+  font-family: "Fredoka", sans-serif;
+  font-size: 1.3rem;
+}
+
+.drawer-close {
+  border: none;
+  background: #f5f2ed;
+  color: var(--text);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.drawer-close:hover {
+  background: #eae4dc;
+}
+
+.drawer-body {
+  padding: 24px 22px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.profile-photo-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.drawer-avatar {
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ff6b6b, #ff9f43);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  font-family: "Fredoka", sans-serif;
+  font-size: 2.5rem;
+  font-weight: 700;
+  overflow: hidden;
+  box-shadow: 0 8px 20px rgba(255, 107, 107, 0.28);
+  border: 4px solid #fff3ea;
+}
+
+.drawer-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.photo-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.btn-photo-upload {
+  background: #f5f2ed;
+  color: var(--text);
+  border: 2px solid #e6e0d6;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-weight: 800;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.btn-photo-upload:hover {
+  background: #ece6dd;
+}
+
+.btn-photo-remove {
+  background: transparent;
+  color: #e63946;
+  border: none;
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.btn-photo-remove:hover {
+  background: rgba(230, 57, 70, 0.1);
+}
+
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.field-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.profile-form input {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 2px solid #ece8e1;
+  font-family: inherit;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text);
+  outline: none;
+  margin-bottom: 6px;
+}
+
+.profile-form input:focus {
+  border-color: #00bbf9;
+}
+
+.profile-email {
+  background: #faf8f5;
+  border: 1px solid #ece8e1;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 10px;
+  word-break: break-all;
+}
+
+.drawer-footer {
+  padding: 16px 22px;
+  border-top: 1px solid #f0ece6;
+}
+
+.btn-drawer-logout {
+  width: 100%;
+  background: #fff1f2;
+  color: #e63946;
+  border: 2px solid #fecdd3;
+  border-radius: 14px;
+  padding: 11px 16px;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 0.94rem;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.btn-drawer-logout:hover {
+  background: #ffe4e6;
 }
 
 /* Modal de Conta */

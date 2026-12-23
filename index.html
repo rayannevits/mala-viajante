@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#ff6b6b" />
-  <title>Mala Viajante🌴</title>
+  <title>Mala Viajante 🌴</title>
 
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
@@ -22,11 +22,14 @@
     <div class="auth-bar">
       <button id="auth-open-btn" class="btn-auth" type="button">👤 Entrar / Criar conta</button>
 
-      <div id="user-chip" class="user-chip hidden">
-        <span id="user-avatar" class="user-avatar">R</span>
+      <button id="user-chip" class="user-chip hidden" type="button" aria-label="Abrir menu do perfil">
+        <span class="user-avatar">
+          <img id="user-avatar-img" class="hidden" alt="Foto de perfil" />
+          <span id="user-avatar-letter">R</span>
+        </span>
         <span id="user-name" class="user-name"></span>
-        <button id="logout-btn" class="btn-logout" type="button">Sair</button>
-      </div>
+        <span class="user-menu-dots" aria-hidden="true">⋮</span>
+      </button>
     </div>
 
     <div class="hero-content">
@@ -164,6 +167,51 @@
     <section id="cards-grid" class="categories-grid"></section>
   </main>
 
+  <!-- Aba lateral de Perfil -->
+  <div id="profile-drawer-backdrop" class="drawer-backdrop hidden"></div>
+  <aside id="profile-drawer" class="profile-drawer" aria-hidden="true">
+    <div class="drawer-header">
+      <h2>👤 Meu Perfil</h2>
+      <button id="profile-close-btn" class="drawer-close" type="button" aria-label="Fechar painel">×</button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="profile-photo-section">
+        <div class="drawer-avatar">
+          <img id="drawer-avatar-img" class="hidden" alt="Prévia da foto de perfil" />
+          <span id="drawer-avatar-letter">R</span>
+        </div>
+
+        <div class="photo-actions">
+          <label for="profile-photo-input" class="btn-photo-upload">📷 Alterar foto</label>
+          <input type="file" id="profile-photo-input" accept="image/*" class="hidden" />
+          <button id="profile-remove-photo-btn" class="btn-photo-remove hidden" type="button">Remover foto</button>
+        </div>
+      </div>
+
+      <form id="profile-form" class="profile-form">
+        <label class="field-label" for="profile-name-input">Nome de perfil</label>
+        <input
+          type="text"
+          id="profile-name-input"
+          placeholder="Como você quer aparecer?"
+          maxlength="40"
+          required
+        />
+
+        <label class="field-label">E-mail da conta</label>
+        <p id="profile-email-display" class="profile-email"></p>
+
+        <button id="profile-save-btn" class="btn-add" type="submit">💾 Salvar alterações</button>
+        <p id="profile-feedback" class="auth-feedback"></p>
+      </form>
+    </div>
+
+    <div class="drawer-footer">
+      <button id="logout-btn" class="btn-drawer-logout" type="button">🚪 Sair da conta</button>
+    </div>
+  </aside>
+
   <!-- Modal de Login e Cadastro -->
   <div id="auth-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
@@ -184,7 +232,7 @@
 
       <form id="auth-form" class="auth-form">
         <div id="auth-name-group" class="hidden">
-          <input type="text" id="auth-name" placeholder="Seu nome (ex: Maria)" autocomplete="name" />
+          <input type="text" id="auth-name" placeholder="Seu nome (ex: Ray)" autocomplete="name" />
         </div>
         <input type="email" id="auth-email" placeholder="Seu e-mail" autocomplete="email" required />
         <input type="password" id="auth-password" placeholder="Sua senha (mín. 6 caracteres)" autocomplete="current-password" minlength="6" required />
@@ -197,4 +245,3 @@
   </div>
 </body>
 </html>
-
