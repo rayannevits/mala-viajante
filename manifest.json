@@ -1,0 +1,17 @@
+{
+  "name": "Mala Viajante - Checklist de Viagem",
+  "short_name": "Mala Viajante",
+  "description": "Organize suas malas, necessaires e viagens em grupo sem esquecer nada.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#fff9f2",
+  "theme_color": "#ff6b6b",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

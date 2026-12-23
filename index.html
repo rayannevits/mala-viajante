@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#ff6b6b" />
+  <title>Mala Viajante🌴</title>
+
+  <!-- Ícone e configuração de Aplicativo (PWA) -->
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="manifest" href="manifest.json" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script type="module" src="script.js"></script>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-content">
+      <h1>🌴Mala Viajante</h1>
+      <p>Organize sua mala individual ou compartilhe a lista da viagem em grupo</p>
+
+      <!-- Seletor de Modo: Individual (1) vs Grupo (2) -->
+      <div class="mode-switch">
+        <button id="mode-personal-btn" class="mode-btn active" type="button">👤 Minha Mala</button>
+        <button id="mode-group-btn" class="mode-btn" type="button">👥 Viagem em Grupo</button>
+      </div>
+
+      <!-- Painel do Modo Grupo -->
+      <div id="group-panel" class="group-panel hidden">
+        <div class="group-controls">
+          <input
+            type="text"
+            id="room-code-input"
+            placeholder="Código da sala (ex: PRAIA-2026)"
+            maxlength="20"
+          />
+          <button id="join-room-btn" class="btn-room" type="button">Entrar</button>
+          <button id="create-room-btn" class="btn-room accent" type="button">+ Criar Sala</button>
+        </div>
+
+        <div id="active-room-bar" class="active-room-bar hidden">
+          <span>Sala atual: <strong id="current-room-label"></strong></span>
+          <button id="copy-link-btn" class="btn-copy" type="button">🔗 Copiar link</button>
+        </div>
+        <p id="sync-status" class="sync-status"></p>
+      </div>
+
+      <!-- Barra de progresso -->
+      <div class="progress-box">
+        <div class="progress-info">
+          <span id="progress-text">0 de 0 itens nas bolsas</span>
+          <span id="progress-percent">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="progress-bar" class="progress-fill"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Alerta de itens faltando -->
+    <section id="status-banner" class="banner warning"></section>
+
+    <!-- Detector de essenciais esquecidos -->
+    <section id="essentials-box" class="essentials-box hidden">
+      <div class="essentials-header">
+        <span>💡 <strong>Será que faltou adicionar na lista?</strong> Clique para incluir:</span>
+      </div>
+      <div id="essentials-chips" class="chips-container"></div>
+    </section>
+
+    <!-- Configurador de Malas e Necessaires -->
+    <section class="bags-card">
+      <div class="bags-top">
+        <h2>🧳 Quantas malas e necessaires você vai levar?</h2>
+        <div class="bag-counters">
+          <div class="counter-pill">
+            <span>🧳 Malas</span>
+            <div class="counter-controls">
+              <button type="button" class="counter-btn" data-bag-type="malas" data-delta="-1">−</button>
+              <strong id="count-malas">1</strong>
+              <button type="button" class="counter-btn" data-bag-type="malas" data-delta="1">+</button>
+            </div>
+          </div>
+
+          <div class="counter-pill">
+            <span>👝 Necessaires</span>
+            <div class="counter-controls">
+              <button type="button" class="counter-btn" data-bag-type="necessaires" data-delta="-1">−</button>
+              <strong id="count-necessaires">1</strong>
+              <button type="button" class="counter-btn" data-bag-type="necessaires" data-delta="1">+</button>
+            </div>
+          </div>
+
+          <div class="counter-pill">
+            <span>🏖️ Bolsas de Praia</span>
+            <div class="counter-controls">
+              <button type="button" class="counter-btn" data-bag-type="bolsas" data-delta="-1">−</button>
+              <strong id="count-bolsas">1</strong>
+              <button type="button" class="counter-btn" data-bag-type="bolsas" data-delta="1">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Resumo clicável por bolsa -->
+      <div id="bag-summary-chips" class="bag-summary-chips"></div>
+    </section>
+
+    <!-- Formulário para adicionar novos itens -->
+    <section class="add-card">
+      <form id="item-form" class="item-form">
+        <input
+          type="text"
+          id="item-input"
+          placeholder="Ex: Biquíni neon, escova de cabelo, iluminador..."
+          autocomplete="off"
+          required
+        />
+        <select id="category-select" aria-label="Categoria">
+          <option value="roupas">👗 Roupas</option>
+          <option value="maquiagem">💄 Maquiagem</option>
+          <option value="cabelo">🪮 Cabelo</option>
+          <option value="praia">🏖️ Praia & Sol</option>
+          <option value="higiene">🧴 Higiene & Skincare</option>
+          <option value="eletronicos">🔌 Eletrônicos & Docs</option>
+        </select>
+        <select id="bag-select" aria-label="Em qual bolsa vai"></select>
+        <button type="submit" class="btn-add">+ Adicionar</button>
+      </form>
+    </section>
+
+    <!-- Filtros e modo de visualização -->
+    <section class="toolbar">
+      <div class="toolbar-group">
+        <button class="view-btn active" data-view="category" type="button">📂 Por Categoria</button>
+        <button class="view-btn" data-view="bag" type="button">🧳 Por Mala / Necessaire</button>
+      </div>
+
+      <div class="toolbar-group">
+        <button class="filter-btn active" data-filter="all" type="button">Todos</button>
+        <button class="filter-btn" data-filter="missing" type="button">Faltando</button>
+        <button class="filter-btn" data-filter="packed" type="button">Nas bolsas</button>
+        <button id="reset-checks-btn" class="btn-ghost" type="button">Desmarcar tudo</button>
+      </div>
+    </section>
+
+    <!-- Grid principal (mostra por Categoria OU por Bolsa) -->
+    <section id="cards-grid" class="categories-grid"></section>
+  </main>
+</body>
+</html>
