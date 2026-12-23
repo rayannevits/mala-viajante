@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import { getDatabase, ref, set, get, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 import {
   getAuth,
   GoogleAuthProvider,
@@ -68,11 +68,11 @@ const DEFAULT_ITEMS = [
 // Estado principal
 let currentUser = null;
 let userProfile = { displayName: "", photoData: "", photoRemoved: false };
-let pendingPhotoData = undefined; // undefined = sem alteração | "" = remover | "data:image..." = nova foto
-let authModalMode = "login"; // "login" | "signup"
-let mode = "personal"; // "personal" | "group"
+let pendingPhotoData = undefined;
+let authModalMode = "login";
+let mode = "personal";
 let currentRoom = "";
-let viewMode = "category"; // "category" | "bag"
+let viewMode = "category";
 let currentFilter = "all";
 let selectedBagFilter = "all";
 let state = loadLocalState(STORAGE_PERSONAL_KEY);
@@ -117,18 +117,25 @@ const authSubmitBtn = document.getElementById("auth-submit-btn");
 const forgotPasswordBtn = document.getElementById("forgot-password-btn");
 const authFeedback = document.getElementById("auth-feedback");
 
-// Elementos do app
+// Elementos do Modo Grupo
 const modePersonalBtn = document.getElementById("mode-personal-btn");
 const modeGroupBtn = document.getElementById("mode-group-btn");
 const groupPanel = document.getElementById("group-panel");
-const roomCodeInput = document.getElementById("room-code-input");
-const joinRoomBtn = document.getElementById("join-room-btn");
-const createRoomBtn = document.getElementById("create-room-btn");
+const groupTabCreate = document.getElementById("group-tab-create");
+const groupTabJoin = document.getElementById("group-tab-join");
+const createRoomForm = document.getElementById("create-room-form");
+const joinRoomForm = document.getElementById("join-room-form");
+const tripNameInput = document.getElementById("trip-name-input");
+const createRoomCodeInput = document.getElementById("create-room-code-input");
+const joinRoomCodeInput = document.getElementById("join-room-code-input");
 const activeRoomBar = document.getElementById("active-room-bar");
+const currentTripNameEl = document.getElementById("current-trip-name");
 const currentRoomLabel = document.getElementById("current-room-label");
+const editTripNameBtn = document.getElementById("edit-trip-name-btn");
 const copyLinkBtn = document.getElementById("copy-link-btn");
 const syncStatus = document.getElementById("sync-status");
 
+// Elementos das listas
 const form = document.getElementById("item-form");
 const input = document.getElementById("item-input");
 const categorySelect = document.getElementById("category-select");
@@ -231,7 +238,6 @@ function compressImageFile(file, size = 240) {
         canvas.height = size;
         const ctx = canvas.getContext("2d");
 
-        // Recorte quadrado centralizado para não distorcer a foto
         const minSide = Math.min(img.width, img.height);
         const sx = (img.width - minSide) / 2;
         const sy = (img.height - minSide) / 2;
@@ -494,8 +500,28 @@ function updatePersonalSyncBadge() {
 }
 
 // =======================================================
-// UTILITÁRIOS DE BOLSAS E BANCO DE DADOS
+// UTILITÁRIOS DE BOLSAS, VIAGENS EM GRUPO E BANCO DE DADOS
 // =======================================================
+function sanitizeRoomCode(raw) {
+  return raw
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/\s+/g, "-")
+    .replace(/[^A-Z0-9-]/g, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function setGroupTab(tab) {
+  const isCreate = tab === "create";
+  groupTabCreate.classList.toggle("active", isCreate);
+  groupTabJoin.classList.toggle("active", !isCreate);
+  createRoomForm.classList.toggle("hidden", !isCreate);
+  joinRoomForm.classList.toggle("hidden", isCreate);
+}
+
 function getAllBags() {
   const bags = [];
   const cfg = state.bagsConfig || DEFAULT_BAGS_CONFIG;
@@ -546,15 +572,23 @@ function clearDbListener() {
 
 function saveState() {
   if (mode === "personal") {
-    localStorage.setItem(STORAGE_PERSONAL_KEY, JSON.stringify(state));
+    const personalPayload = {
+      bagsConfig: state.bagsConfig,
+      items: state.items
+    };
+    localStorage.setItem(STORAGE_PERSONAL_KEY, JSON.stringify(personalPayload));
     if (currentUser) {
-      set(ref(db, `usuarios/${currentUser.uid}/mala`), state);
+      set(ref(db, `usuarios/${currentUser.uid}/mala`), personalPayload);
     }
     return;
   }
 
   if (currentRoom) {
-    set(ref(db, `salas/${currentRoom}`), state);
+    set(ref(db, `salas/${currentRoom}`), {
+      tripName: state.tripName || `Viagem ${currentRoom}`,
+      bagsConfig: state.bagsConfig,
+      items: state.items
+    });
   }
 }
 
@@ -587,14 +621,11 @@ function connectPersonalData() {
   });
 }
 
-async function enterRoom(rawCode, isNew = false) {
-  const cleanCode = rawCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
-  if (!cleanCode) return;
-
+function subscribeToRoom(cleanCode) {
   clearDbListener();
 
   currentRoom = cleanCode;
-  roomCodeInput.value = cleanCode;
+  joinRoomCodeInput.value = cleanCode;
   currentRoomLabel.textContent = cleanCode;
   activeRoomBar.classList.remove("hidden");
 
@@ -605,29 +636,87 @@ async function enterRoom(rawCode, isNew = false) {
   syncStatus.textContent = "🟢 Sincronizado em tempo real com o grupo!";
   const roomRef = ref(db, `salas/${cleanCode}`);
 
-  if (isNew) {
-    state = {
-      bagsConfig: { ...DEFAULT_BAGS_CONFIG },
-      items: DEFAULT_ITEMS.map((i) => ({ ...i }))
-    };
-    await set(roomRef, state);
-  }
-
   unsubscribeDb = onValue(roomRef, (snapshot) => {
     const data = snapshot.val();
     if (data) {
       state = {
+        tripName: data.tripName || `Viagem ${cleanCode}`,
         bagsConfig: data.bagsConfig || { ...DEFAULT_BAGS_CONFIG },
         items: Array.isArray(data.items) ? data.items : []
       };
     } else {
       state = {
+        tripName: `Viagem ${cleanCode}`,
         bagsConfig: { ...DEFAULT_BAGS_CONFIG },
         items: []
       };
     }
+    currentTripNameEl.textContent = `🌴 ${state.tripName}`;
     render();
   });
+}
+
+async function createCustomRoom(rawTripName, rawCode) {
+  const tripName = rawTripName.trim();
+  const cleanCode = sanitizeRoomCode(rawCode);
+
+  if (!tripName) {
+    syncStatus.textContent = "⚠️ Digite um nome para a viagem.";
+    return;
+  }
+  if (cleanCode.length < 3) {
+    syncStatus.textContent = "⚠️ O código precisa ter pelo menos 3 letras ou números.";
+    return;
+  }
+
+  syncStatus.textContent = "Criando sala...";
+  const roomRef = ref(db, `salas/${cleanCode}`);
+
+  try {
+    const existing = await get(roomRef);
+    if (existing.exists()) {
+      syncStatus.textContent = `⚠️ O código "${cleanCode}" já existe! Escolha outro ou entre nele na aba "Entrar com código".`;
+      return;
+    }
+
+    const newRoomState = {
+      tripName,
+      bagsConfig: { ...DEFAULT_BAGS_CONFIG },
+      items: DEFAULT_ITEMS.map((i) => ({ ...i }))
+    };
+
+    await set(roomRef, newRoomState);
+    createRoomForm.reset();
+    subscribeToRoom(cleanCode);
+  } catch {
+    syncStatus.textContent = "⚠️ Não foi possível criar a sala agora. Tente novamente.";
+  }
+}
+
+async function joinExistingRoom(rawCode, allowDirectOpen = false) {
+  const cleanCode = sanitizeRoomCode(rawCode);
+  if (!cleanCode) {
+    syncStatus.textContent = "⚠️ Digite o código da sala para entrar.";
+    return;
+  }
+
+  if (allowDirectOpen) {
+    setGroupTab("join");
+    subscribeToRoom(cleanCode);
+    return;
+  }
+
+  syncStatus.textContent = "Procurando sala...";
+  try {
+    const snap = await get(ref(db, `salas/${cleanCode}`));
+    if (!snap.exists()) {
+      syncStatus.textContent = `⚠️ Nenhuma viagem encontrada com o código "${cleanCode}". Confira o código ou crie na aba "Criar viagem".`;
+      return;
+    }
+    subscribeToRoom(cleanCode);
+  } catch {
+    syncStatus.textContent = "⚠️ Erro ao entrar na sala. Tente novamente.";
+  }
 }
 
 function switchMode(newMode) {
@@ -646,10 +735,11 @@ function switchMode(newMode) {
   } else {
     updatePersonalSyncBadge();
     if (currentRoom) {
-      enterRoom(currentRoom, false);
+      subscribeToRoom(currentRoom);
     } else {
       clearDbListener();
-      syncStatus.textContent = "Crie uma sala nova ou digite o código que alguém te enviou.";
+      activeRoomBar.classList.add("hidden");
+      syncStatus.textContent = "Crie uma viagem com nome e código próprio ou entre com o código que alguém te enviou.";
       render();
     }
   }
@@ -1042,13 +1132,27 @@ resetChecksBtn.addEventListener("click", () => {
 modePersonalBtn.addEventListener("click", () => switchMode("personal"));
 modeGroupBtn.addEventListener("click", () => switchMode("group"));
 
-createRoomBtn.addEventListener("click", () => {
-  const randomNum = Math.floor(1000 + Math.random() * 9000);
-  enterRoom(`PRAIA-${randomNum}`, true);
+groupTabCreate.addEventListener("click", () => setGroupTab("create"));
+groupTabJoin.addEventListener("click", () => setGroupTab("join"));
+
+createRoomForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  createCustomRoom(tripNameInput.value, createRoomCodeInput.value);
 });
 
-joinRoomBtn.addEventListener("click", () => {
-  enterRoom(roomCodeInput.value, false);
+joinRoomForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  joinExistingRoom(joinRoomCodeInput.value, false);
+});
+
+editTripNameBtn.addEventListener("click", () => {
+  if (!currentRoom) return;
+  const updated = prompt("Novo nome da viagem:", state.tripName || "");
+  if (updated && updated.trim()) {
+    state.tripName = updated.trim();
+    currentTripNameEl.textContent = `🌴 ${state.tripName}`;
+    saveState();
+  }
 });
 
 copyLinkBtn.addEventListener("click", async () => {
@@ -1080,8 +1184,9 @@ onAuthStateChanged(auth, (user) => {
   connectUserProfile();
 
   if (mode === "group" && (currentRoom || initialRoom)) {
-    if (!unsubscribeDb) enterRoom(currentRoom || initialRoom, false);
+    if (!unsubscribeDb) joinExistingRoom(currentRoom || initialRoom, true);
   } else {
     connectPersonalData();
   }
 });
+

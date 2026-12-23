@@ -2,8 +2,12 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#ff6b6b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Mala Viajante" />
   <title>Mala Viajante 🌴</title>
 
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
@@ -48,20 +52,58 @@
 
       <!-- Painel do Modo Grupo -->
       <div id="group-panel" class="group-panel hidden">
-        <div class="group-controls">
-          <input
-            type="text"
-            id="room-code-input"
-            placeholder="Código da sala (ex: PRAIA-2026)"
-            maxlength="20"
-          />
-          <button id="join-room-btn" class="btn-room" type="button">Entrar</button>
-          <button id="create-room-btn" class="btn-room accent" type="button">+ Criar Sala</button>
+        <div class="group-tabs">
+          <button id="group-tab-create" class="group-tab active" type="button">✨ Criar viagem</button>
+          <button id="group-tab-join" class="group-tab" type="button">🔑 Entrar com código</button>
         </div>
 
+        <!-- Criar nova sala com nome e código -->
+        <form id="create-room-form" class="group-form">
+          <input
+            type="text"
+            id="trip-name-input"
+            class="trip-name-input"
+            placeholder="Nome da viagem (ex: Búzios com as amigas)"
+            maxlength="45"
+            required
+          />
+          <div class="group-form-row">
+            <input
+              type="text"
+              id="create-room-code-input"
+              class="room-code-input"
+              placeholder="Crie um código (ex: BUZIOS26)"
+              maxlength="20"
+              required
+            />
+            <button id="create-room-btn" class="btn-room accent" type="submit">+ Criar sala</button>
+          </div>
+        </form>
+
+        <!-- Entrar em uma sala existente -->
+        <form id="join-room-form" class="group-form hidden">
+          <div class="group-form-row">
+            <input
+              type="text"
+              id="join-room-code-input"
+              class="room-code-input"
+              placeholder="Digite o código da sala (ex: BUZIOS26)"
+              maxlength="20"
+              required
+            />
+            <button id="join-room-btn" class="btn-room" type="submit">Entrar</button>
+          </div>
+        </form>
+
         <div id="active-room-bar" class="active-room-bar hidden">
-          <span>Sala atual: <strong id="current-room-label"></strong></span>
-          <button id="copy-link-btn" class="btn-copy" type="button">🔗 Copiar link</button>
+          <div class="active-room-info">
+            <strong id="current-trip-name" class="current-trip-name"></strong>
+            <span class="room-code-badge">Código: <strong id="current-room-label"></strong></span>
+          </div>
+          <div class="active-room-actions">
+            <button id="edit-trip-name-btn" class="btn-room-small" type="button" title="Alterar nome da viagem">✏️ Nome</button>
+            <button id="copy-link-btn" class="btn-copy" type="button">🔗 Copiar link</button>
+          </div>
         </div>
         <p id="sync-status" class="sync-status"></p>
       </div>
@@ -245,3 +287,4 @@
   </div>
 </body>
 </html>
+

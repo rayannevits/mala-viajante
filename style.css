@@ -29,7 +29,7 @@ body {
 .hero {
   background: linear-gradient(135deg, #ff6b6b 0%, #ff9f43 45%, #00bbf9 100%);
   color: #ffffff;
-  padding: 18px 20px 64px;
+  padding: max(18px, env(safe-area-inset-top)) 20px 64px;
   border-bottom-left-radius: 36px;
   border-bottom-right-radius: 36px;
   box-shadow: 0 12px 30px rgba(255, 107, 107, 0.25);
@@ -169,45 +169,88 @@ body {
 
 /* Painel do modo grupo */
 .group-panel {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.22);
   backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 18px;
+  border-radius: 20px;
   padding: 14px;
   max-width: 580px;
   margin: 0 auto 16px;
 }
 
-.group-controls {
+.group-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.22);
+  padding: 4px;
+  border-radius: 14px;
+  margin-bottom: 12px;
+}
+
+.group-tab {
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.group-tab.active {
+  background: #ffffff;
+  color: #2b2d42;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
+}
+
+.group-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.group-form-row {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  justify-content: center;
 }
 
-.group-controls input {
-  flex: 1;
-  min-width: 180px;
+.trip-name-input,
+.room-code-input {
+  width: 100%;
   padding: 10px 14px;
   border-radius: 12px;
   border: none;
   font-family: inherit;
+  font-size: 0.94rem;
   font-weight: 700;
-  text-transform: uppercase;
+  color: var(--text);
   outline: none;
 }
 
+.group-form-row .room-code-input {
+  flex: 1;
+  min-width: 180px;
+  text-transform: uppercase;
+}
+
 .btn-room,
-.btn-copy {
+.btn-copy,
+.btn-room-small {
   border: none;
   border-radius: 12px;
-  padding: 10px 14px;
+  padding: 10px 16px;
   font-family: inherit;
   font-weight: 800;
   cursor: pointer;
   background: #2b2d42;
   color: #ffffff;
   transition: transform 0.15s;
+  white-space: nowrap;
 }
 
 .btn-room.accent {
@@ -215,33 +258,71 @@ body {
   color: #2b2d42;
 }
 
+.btn-room-small {
+  background: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  padding: 6px 11px;
+  font-size: 0.82rem;
+}
+
 .btn-copy {
   background: #06d6a0;
   color: #064e3b;
   padding: 6px 12px;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
 }
 
 .btn-room:hover,
-.btn-copy:hover {
+.btn-copy:hover,
+.btn-room-small:hover {
   transform: translateY(-1px);
 }
 
 .active-room-bar {
-  margin-top: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.28);
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  font-size: 0.95rem;
+}
+
+.active-room-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  text-align: left;
+}
+
+.current-trip-name {
+  font-family: "Fredoka", sans-serif;
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.room-code-badge {
+  font-size: 0.82rem;
+  opacity: 0.92;
+  background: rgba(43, 45, 66, 0.3);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.active-room-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .sync-status {
-  margin-top: 8px;
+  margin-top: 10px;
   margin-bottom: 0 !important;
   font-size: 0.84rem !important;
-  opacity: 0.95;
+  font-weight: 700;
+  opacity: 0.98;
 }
 
 /* Barra de progresso */
