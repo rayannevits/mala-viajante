@@ -521,7 +521,12 @@ function loadLocalSavedTrips() {
 function saveTripsList() {
   localStorage.setItem(STORAGE_TRIPS_KEY, JSON.stringify(savedTrips));
   if (currentUser) {
-    set(ref(db, `usuarios/${currentUser.uid}/viagensGrupo`), savedTrips);
+    const tripsRef = ref(db, `usuarios/${currentUser.uid}/viagensGrupo`);
+    if (savedTrips.length === 0) {
+      remove(tripsRef);
+    } else {
+      set(tripsRef, savedTrips);
+    }
   }
 }
 
@@ -599,16 +604,9 @@ function connectSavedTrips() {
   const tripsRef = ref(db, `usuarios/${currentUser.uid}/viagensGrupo`);
   unsubscribeSavedTrips = onValue(tripsRef, (snapshot) => {
     const data = snapshot.val();
-    if (Array.isArray(data)) {
-      savedTrips = data;
-      localStorage.setItem(STORAGE_TRIPS_KEY, JSON.stringify(savedTrips));
-      renderSavedTrips();
-    } else if (savedTrips.length > 0) {
-      set(tripsRef, savedTrips);
-      renderSavedTrips();
-    } else {
-      renderSavedTrips();
-    }
+    savedTrips = Array.isArray(data) ? data : [];
+    localStorage.setItem(STORAGE_TRIPS_KEY, JSON.stringify(savedTrips));
+    renderSavedTrips();
   });
 }
 
@@ -1345,3 +1343,4 @@ onAuthStateChanged(auth, (user) => {
     connectPersonalData();
   }
 });
+
