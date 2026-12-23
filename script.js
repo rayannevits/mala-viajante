@@ -1,9 +1,17 @@
-// =======================================================
-// CONFIGURAÇÃO DO FIREBASE (OPCIONAL - PARA MODO GRUPO AO VIVO)
-// Cole aqui os dados do seu projeto Firebase Realtime Database.
-// Enquanto estiver vazio, o Modo Individual e a prévia do Modo Grupo
-// já funcionam 100% no seu navegador!
-// =======================================================
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+  updateProfile,
+  signOut,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyDyZFgTZG9W7v6jVwQtrxFINlN9KDzHajw",
   authDomain: "mala-viajante-e7160.firebaseapp.com",
@@ -15,9 +23,12 @@ const FIREBASE_CONFIG = {
   measurementId: "G-TBN57X5MWD"
 };
 
+const app = initializeApp(FIREBASE_CONFIG);
+const db = getDatabase(app);
+const auth = getAuth(app);
+const googleProvider = new GoogleAuthProvider();
 
 const STORAGE_PERSONAL_KEY = "mala_praia_personal_v2";
-const STORAGE_GROUP_PREFIX = "mala_praia_group_";
 
 const CATEGORIES = [
   { id: "roupas", name: "Roupas", icon: "👗", color: "#ff5d8f", soft: "#fff0f5" },
@@ -55,20 +66,38 @@ const DEFAULT_ITEMS = [
 ];
 
 // Estado principal
+let currentUser = null;
+let authModalMode = "login"; // "login" | "signup"
 let mode = "personal"; // "personal" | "group"
 let currentRoom = "";
 let viewMode = "category"; // "category" | "bag"
-let currentFilter = "all"; // "all" | "missing" | "packed"
-let selectedBagFilter = "all"; // "all" ou bagId
-
+let currentFilter = "all";
+let selectedBagFilter = "all";
 let state = loadLocalState(STORAGE_PERSONAL_KEY);
+let unsubscribeDb = null;
 
-// Firebase runtime
-let firebaseDb = null;
-let firebaseModules = null;
-let unsubscribeRoom = null;
+// Elementos da interface
+const authOpenBtn = document.getElementById("auth-open-btn");
+const userChip = document.getElementById("user-chip");
+const userAvatar = document.getElementById("user-avatar");
+const userNameEl = document.getElementById("user-name");
+const logoutBtn = document.getElementById("logout-btn");
+const personalSyncBadge = document.getElementById("personal-sync-badge");
 
-// Elementos da tela
+const authModal = document.getElementById("auth-modal");
+const authCloseBtn = document.getElementById("auth-close-btn");
+const authTabLogin = document.getElementById("auth-tab-login");
+const authTabSignup = document.getElementById("auth-tab-signup");
+const googleLoginBtn = document.getElementById("google-login-btn");
+const authForm = document.getElementById("auth-form");
+const authNameGroup = document.getElementById("auth-name-group");
+const authNameInput = document.getElementById("auth-name");
+const authEmailInput = document.getElementById("auth-email");
+const authPasswordInput = document.getElementById("auth-password");
+const authSubmitBtn = document.getElementById("auth-submit-btn");
+const forgotPasswordBtn = document.getElementById("forgot-password-btn");
+const authFeedback = document.getElementById("auth-feedback");
+
 const modePersonalBtn = document.getElementById("mode-personal-btn");
 const modeGroupBtn = document.getElementById("mode-group-btn");
 const groupPanel = document.getElementById("group-panel");
@@ -103,38 +132,145 @@ const viewButtons = document.querySelectorAll(".view-btn");
 const counterButtons = document.querySelectorAll(".counter-btn");
 
 // =======================================================
-// UTILITÁRIOS DE BOLSAS
+// AUTENTICAÇÃO (GOOGLE + E-MAIL E SENHA)
+// =======================================================
+function setAuthFeedback(message, type = "") {
+  authFeedback.textContent = message;
+  authFeedback.className = `auth-feedback ${type}`;
+}
+
+function setAuthModalTab(tab) {
+  authModalMode = tab;
+  authTabLogin.classList.toggle("active", tab === "login");
+  authTabSignup.classList.toggle("active", tab === "signup");
+  authNameGroup.classList.toggle("hidden", tab === "login");
+  authSubmitBtn.textContent = tab === "login" ? "Entrar" : "Criar conta";
+  forgotPasswordBtn.classList.toggle("hidden", tab === "signup");
+  setAuthFeedback("");
+}
+
+function openAuthModal() {
+  setAuthModalTab("login");
+  authModal.classList.remove("hidden");
+}
+
+function closeAuthModal() {
+  authModal.classList.add("hidden");
+  authForm.reset();
+  setAuthFeedback("");
+}
+
+function translateAuthError(code) {
+  const map = {
+    "auth/email-already-in-use": "Este e-mail já está cadastrado. Tente entrar.",
+    "auth/invalid-email": "Digite um endereço de e-mail válido.",
+    "auth/weak-password": "A senha precisa ter pelo menos 6 caracteres.",
+    "auth/invalid-credential": "E-mail ou senha incorretos.",
+    "auth/wrong-password": "Senha incorreta.",
+    "auth/user-not-found": "Nenhuma conta encontrada com este e-mail.",
+    "auth/popup-closed-by-user": "Login com Google cancelado.",
+    "auth/unauthorized-domain": "Adicione este domínio em Authentication > Domínios autorizados no Firebase."
+  };
+  return map[code] || "Não foi possível concluir agora. Tente novamente.";
+}
+
+authOpenBtn.addEventListener("click", openAuthModal);
+authCloseBtn.addEventListener("click", closeAuthModal);
+authModal.addEventListener("click", (e) => {
+  if (e.target === authModal) closeAuthModal();
+});
+authTabLogin.addEventListener("click", () => setAuthModalTab("login"));
+authTabSignup.addEventListener("click", () => setAuthModalTab("signup"));
+
+googleLoginBtn.addEventListener("click", async () => {
+  setAuthFeedback("");
+  try {
+    await signInWithPopup(auth, googleProvider);
+    closeAuthModal();
+  } catch (err) {
+    setAuthFeedback(translateAuthError(err.code), "error");
+  }
+});
+
+authForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const email = authEmailInput.value.trim();
+  const password = authPasswordInput.value;
+  const name = authNameInput.value.trim();
+  setAuthFeedback("");
+
+  try {
+    if (authModalMode === "signup") {
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      if (name) {
+        await updateProfile(cred.user, { displayName: name });
+        updateUserHeader(cred.user);
+      }
+    } else {
+      await signInWithEmailAndPassword(auth, email, password);
+    }
+    closeAuthModal();
+  } catch (err) {
+    setAuthFeedback(translateAuthError(err.code), "error");
+  }
+});
+
+forgotPasswordBtn.addEventListener("click", async () => {
+  const email = authEmailInput.value.trim();
+  if (!email) {
+    setAuthFeedback("Digite seu e-mail acima e clique em Esqueci minha senha.", "error");
+    return;
+  }
+  try {
+    await sendPasswordResetEmail(auth, email);
+    setAuthFeedback("Enviamos um link de redefinição para o seu e-mail!", "ok");
+  } catch (err) {
+    setAuthFeedback(translateAuthError(err.code), "error");
+  }
+});
+
+logoutBtn.addEventListener("click", () => signOut(auth));
+
+function updateUserHeader(user) {
+  if (user) {
+    const label = user.displayName || user.email.split("@")[0];
+    userNameEl.textContent = label;
+    userAvatar.textContent = label.charAt(0).toUpperCase();
+    authOpenBtn.classList.add("hidden");
+    userChip.classList.remove("hidden");
+  } else {
+    authOpenBtn.classList.remove("hidden");
+    userChip.classList.add("hidden");
+  }
+  updatePersonalSyncBadge();
+}
+
+function updatePersonalSyncBadge() {
+  if (mode !== "personal") {
+    personalSyncBadge.classList.add("hidden");
+    return;
+  }
+  personalSyncBadge.classList.remove("hidden");
+  personalSyncBadge.textContent = currentUser
+    ? "☁️ Sua mala está salva na sua conta e sincroniza no PC e no celular"
+    : "💾 Salvando neste aparelho — entre na sua conta para sincronizar no celular e no PC";
+}
+
+// =======================================================
+// UTILITÁRIOS DE BOLSAS E BANCO DE DADOS
 // =======================================================
 function getAllBags() {
   const bags = [];
   const cfg = state.bagsConfig || DEFAULT_BAGS_CONFIG;
 
   for (let i = 1; i <= cfg.malas; i++) {
-    bags.push({
-      id: `mala-${i}`,
-      name: `Mala ${i}`,
-      icon: "🧳",
-      color: "#ff5d8f",
-      soft: "#fff0f5"
-    });
+    bags.push({ id: `mala-${i}`, name: `Mala ${i}`, icon: "🧳", color: "#ff5d8f", soft: "#fff0f5" });
   }
   for (let i = 1; i <= cfg.necessaires; i++) {
-    bags.push({
-      id: `necessaire-${i}`,
-      name: `Necessaire ${i}`,
-      icon: "👝",
-      color: "#9b5de5",
-      soft: "#f5efff"
-    });
+    bags.push({ id: `necessaire-${i}`, name: `Necessaire ${i}`, icon: "👝", color: "#9b5de5", soft: "#f5efff" });
   }
   for (let i = 1; i <= cfg.bolsas; i++) {
-    bags.push({
-      id: `bolsa-${i}`,
-      name: `Bolsa de Praia ${i}`,
-      icon: "🏖️",
-      color: "#00bbf9",
-      soft: "#e8f8ff"
-    });
+    bags.push({ id: `bolsa-${i}`, name: `Bolsa de Praia ${i}`, icon: "🏖️", color: "#00bbf9", soft: "#e8f8ff" });
   }
   return bags;
 }
@@ -145,9 +281,6 @@ function getValidBagId(preferredId) {
   return bags[0]?.id || "";
 }
 
-// =======================================================
-// ARMAZENAMENTO LOCAL + FIREBASE EM TEMPO REAL
-// =======================================================
 function loadLocalState(key) {
   const saved = localStorage.getItem(key);
   if (saved) {
@@ -158,7 +291,7 @@ function loadLocalState(key) {
         items: Array.isArray(parsed.items) ? parsed.items : []
       };
     } catch {
-      // ignora json corrompido
+      // ignora json inválido
     }
   }
   return {
@@ -167,94 +300,98 @@ function loadLocalState(key) {
   };
 }
 
-function hasFirebaseConfig() {
-  return Boolean(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.databaseURL);
-}
-
-async function initFirebaseIfNeeded() {
-  if (!hasFirebaseConfig() || firebaseDb) return;
-  try {
-    const appMod = await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js");
-    const dbMod = await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js");
-    const app = appMod.initializeApp(FIREBASE_CONFIG);
-    firebaseDb = dbMod.getDatabase(app);
-    firebaseModules = dbMod;
-  } catch (err) {
-    console.error("Erro ao iniciar Firebase:", err);
+function clearDbListener() {
+  if (unsubscribeDb) {
+    unsubscribeDb();
+    unsubscribeDb = null;
   }
 }
 
 function saveState() {
   if (mode === "personal") {
     localStorage.setItem(STORAGE_PERSONAL_KEY, JSON.stringify(state));
+    if (currentUser) {
+      set(ref(db, `usuarios/${currentUser.uid}/mala`), state);
+    }
     return;
   }
 
-  if (!currentRoom) return;
-
-  if (firebaseDb && firebaseModules) {
-    const roomRef = firebaseModules.ref(firebaseDb, `salas/${currentRoom}`);
-    firebaseModules.set(roomRef, state);
-  } else {
-    localStorage.setItem(STORAGE_GROUP_PREFIX + currentRoom, JSON.stringify(state));
+  if (currentRoom) {
+    set(ref(db, `salas/${currentRoom}`), state);
   }
+}
+
+function connectPersonalData() {
+  clearDbListener();
+  updatePersonalSyncBadge();
+
+  if (!currentUser) {
+    state = loadLocalState(STORAGE_PERSONAL_KEY);
+    render();
+    return;
+  }
+
+  const userRef = ref(db, `usuarios/${currentUser.uid}/mala`);
+  unsubscribeDb = onValue(userRef, (snapshot) => {
+    const data = snapshot.val();
+    if (data) {
+      state = {
+        bagsConfig: data.bagsConfig || { ...DEFAULT_BAGS_CONFIG },
+        items: Array.isArray(data.items) ? data.items : []
+      };
+      localStorage.setItem(STORAGE_PERSONAL_KEY, JSON.stringify(state));
+      render();
+    } else {
+      // Primeira vez logando: sobe a lista local atual para a conta na nuvem
+      const initial = loadLocalState(STORAGE_PERSONAL_KEY);
+      state = initial;
+      set(userRef, initial);
+      render();
+    }
+  });
 }
 
 async function enterRoom(rawCode, isNew = false) {
   const cleanCode = rawCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
   if (!cleanCode) return;
 
-  if (unsubscribeRoom) {
-    unsubscribeRoom();
-    unsubscribeRoom = null;
-  }
+  clearDbListener();
 
   currentRoom = cleanCode;
   roomCodeInput.value = cleanCode;
   currentRoomLabel.textContent = cleanCode;
   activeRoomBar.classList.remove("hidden");
 
-  // Atualiza URL sem recarregar a página
   const url = new URL(window.location.href);
   url.searchParams.set("sala", cleanCode);
   window.history.replaceState({}, "", url);
 
-  await initFirebaseIfNeeded();
+  syncStatus.textContent = "🟢 Sincronizado em tempo real com o grupo!";
+  const roomRef = ref(db, `salas/${cleanCode}`);
 
-  if (firebaseDb && firebaseModules) {
-    syncStatus.textContent = "🟢 Sincronizado em tempo real com o grupo!";
-    const roomRef = firebaseModules.ref(firebaseDb, `salas/${cleanCode}`);
+  if (isNew) {
+    state = {
+      bagsConfig: { ...DEFAULT_BAGS_CONFIG },
+      items: DEFAULT_ITEMS.map((i) => ({ ...i }))
+    };
+    await set(roomRef, state);
+  }
 
-    if (isNew) {
+  unsubscribeDb = onValue(roomRef, (snapshot) => {
+    const data = snapshot.val();
+    if (data) {
+      state = {
+        bagsConfig: data.bagsConfig || { ...DEFAULT_BAGS_CONFIG },
+        items: Array.isArray(data.items) ? data.items : []
+      };
+    } else {
       state = {
         bagsConfig: { ...DEFAULT_BAGS_CONFIG },
-        items: DEFAULT_ITEMS.map((i) => ({ ...i }))
+        items: []
       };
-      await firebaseModules.set(roomRef, state);
     }
-
-    unsubscribeRoom = firebaseModules.onValue(roomRef, (snapshot) => {
-      const data = snapshot.val();
-      if (data) {
-        state = {
-          bagsConfig: data.bagsConfig || { ...DEFAULT_BAGS_CONFIG },
-          items: Array.isArray(data.items) ? data.items : []
-        };
-      } else {
-        state = {
-          bagsConfig: { ...DEFAULT_BAGS_CONFIG },
-          items: []
-        };
-      }
-      render();
-    });
-  } else {
-    syncStatus.textContent =
-      "🟡 Prévia local: cole sua configuração do Firebase no script.js para sincronizar entre celulares.";
-    state = loadLocalState(STORAGE_GROUP_PREFIX + cleanCode);
-    saveState();
     render();
-  }
+  });
 }
 
 function switchMode(newMode) {
@@ -266,20 +403,16 @@ function switchMode(newMode) {
   groupPanel.classList.toggle("hidden", mode === "personal");
 
   if (mode === "personal") {
-    if (unsubscribeRoom) {
-      unsubscribeRoom();
-      unsubscribeRoom = null;
-    }
     const url = new URL(window.location.href);
     url.searchParams.delete("sala");
     window.history.replaceState({}, "", url);
-
-    state = loadLocalState(STORAGE_PERSONAL_KEY);
-    render();
+    connectPersonalData();
   } else {
+    updatePersonalSyncBadge();
     if (currentRoom) {
       enterRoom(currentRoom, false);
     } else {
+      clearDbListener();
       syncStatus.textContent = "Crie uma sala nova ou digite o código que alguém te enviou.";
       render();
     }
@@ -287,16 +420,13 @@ function switchMode(newMode) {
 }
 
 // =======================================================
-// AÇÕES DO USUÁRIO
+// AÇÕES DE ITENS E BOLSAS
 // =======================================================
 function updateBagCount(type, delta) {
   const limits = { malas: [0, 10], necessaires: [0, 10], bolsas: [0, 6] };
   const [min, max] = limits[type];
-  const nextVal = Math.min(max, Math.max(min, (state.bagsConfig[type] || 0) + delta));
+  state.bagsConfig[type] = Math.min(max, Math.max(min, (state.bagsConfig[type] || 0) + delta));
 
-  state.bagsConfig[type] = nextVal;
-
-  // Se uma bolsa removida tinha itens, move esses itens para "Sem bolsa definida"
   const validIds = new Set(getAllBags().map((b) => b.id));
   state.items = state.items.map((item) =>
     item.bagId && !validIds.has(item.bagId) ? { ...item, bagId: "" } : item
@@ -359,7 +489,6 @@ function renderBagControls() {
 
   const bags = getAllBags();
 
-  // Atualiza select do formulário
   const previousValue = bagSelect.value;
   bagSelect.innerHTML = "";
 
@@ -381,7 +510,6 @@ function renderBagControls() {
     bagSelect.value = bags[0].id;
   }
 
-  // Chips de resumo por bolsa
   bagSummaryChips.innerHTML = "";
 
   const allChip = document.createElement("button");
@@ -511,7 +639,6 @@ function buildItemRow(item, bags) {
 
   top.append(label, delBtn);
 
-  // Linha inferior: escolher/trocar a bolsa + selo "Na bolsa"
   const meta = document.createElement("div");
   meta.className = "item-meta";
 
@@ -550,7 +677,6 @@ function renderCards() {
   grid.innerHTML = "";
   const bags = getAllBags();
 
-  // Aplica filtro de bolsa selecionada no topo
   const baseItems =
     selectedBagFilter === "all"
       ? state.items
@@ -583,7 +709,6 @@ function renderCards() {
         ];
 
   groups.forEach((group) => {
-    // Oculta "Sem bolsa definida" se estiver vazia
     if (group.id === "sem-bolsa" && group.allGroupItems.length === 0) return;
 
     const packedCount = group.allGroupItems.filter((i) => i.packed).length;
@@ -639,7 +764,7 @@ function render() {
 }
 
 // =======================================================
-// EVENTOS
+// EVENTOS GERAIS E INICIALIZAÇÃO
 // =======================================================
 form.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -701,19 +826,27 @@ copyLinkBtn.addEventListener("click", async () => {
   }
 });
 
-// Registra Service Worker para permitir instalar como App (PWA)
 if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
 
-// Se alguém abriu um link de sala (?sala=PRAIA-1234), entra direto no Modo Grupo
+// Observa se o usuário está logado ou saiu da conta
 const initialRoom = new URLSearchParams(window.location.search).get("sala");
 if (initialRoom) {
   mode = "group";
   modePersonalBtn.classList.remove("active");
   modeGroupBtn.classList.add("active");
   groupPanel.classList.remove("hidden");
-  enterRoom(initialRoom, false);
-} else {
-  render();
 }
+
+onAuthStateChanged(auth, (user) => {
+  currentUser = user;
+  updateUserHeader(user);
+
+  if (mode === "group" && (currentRoom || initialRoom)) {
+    if (!unsubscribeDb) enterRoom(currentRoom || initialRoom, false);
+  } else {
+    connectPersonalData();
+  }
+});
+

@@ -6,7 +6,6 @@
   <meta name="theme-color" content="#ff6b6b" />
   <title>Mala Viajante🌴</title>
 
-  <!-- Ícone e configuração de Aplicativo (PWA) -->
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
   <link rel="manifest" href="manifest.json" />
@@ -19,15 +18,30 @@
 </head>
 <body>
   <header class="hero">
+    <!-- Barra de conta no topo -->
+    <div class="auth-bar">
+      <button id="auth-open-btn" class="btn-auth" type="button">👤 Entrar / Criar conta</button>
+
+      <div id="user-chip" class="user-chip hidden">
+        <span id="user-avatar" class="user-avatar">R</span>
+        <span id="user-name" class="user-name"></span>
+        <button id="logout-btn" class="btn-logout" type="button">Sair</button>
+      </div>
+    </div>
+
     <div class="hero-content">
-      <h1>🌴Mala Viajante</h1>
+      <h1>🌴 Mala Viajante</h1>
       <p>Organize sua mala individual ou compartilhe a lista da viagem em grupo</p>
 
-      <!-- Seletor de Modo: Individual (1) vs Grupo (2) -->
+      <!-- Seletor de Modo: Individual vs Grupo -->
       <div class="mode-switch">
         <button id="mode-personal-btn" class="mode-btn active" type="button">👤 Minha Mala</button>
         <button id="mode-group-btn" class="mode-btn" type="button">👥 Viagem em Grupo</button>
       </div>
+
+      <p id="personal-sync-badge" class="personal-sync-badge">
+        💾 Salvando neste aparelho — entre na sua conta para sincronizar no celular e no PC
+      </p>
 
       <!-- Painel do Modo Grupo -->
       <div id="group-panel" class="group-panel hidden">
@@ -63,10 +77,8 @@
   </header>
 
   <main class="container">
-    <!-- Alerta de itens faltando -->
     <section id="status-banner" class="banner warning"></section>
 
-    <!-- Detector de essenciais esquecidos -->
     <section id="essentials-box" class="essentials-box hidden">
       <div class="essentials-header">
         <span>💡 <strong>Será que faltou adicionar na lista?</strong> Clique para incluir:</span>
@@ -108,7 +120,6 @@
         </div>
       </div>
 
-      <!-- Resumo clicável por bolsa -->
       <div id="bag-summary-chips" class="bag-summary-chips"></div>
     </section>
 
@@ -150,8 +161,40 @@
       </div>
     </section>
 
-    <!-- Grid principal (mostra por Categoria OU por Bolsa) -->
     <section id="cards-grid" class="categories-grid"></section>
   </main>
+
+  <!-- Modal de Login e Cadastro -->
+  <div id="auth-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button id="auth-close-btn" class="modal-close" type="button" aria-label="Fechar">×</button>
+      <h2 class="modal-title">🌴 Sua conta Mala Viajante</h2>
+      <p class="modal-subtitle">Salve sua mala na nuvem e acesse de qualquer aparelho.</p>
+
+      <div class="auth-tabs">
+        <button id="auth-tab-login" class="auth-tab active" type="button">Entrar</button>
+        <button id="auth-tab-signup" class="auth-tab" type="button">Criar conta</button>
+      </div>
+
+      <button id="google-login-btn" class="btn-google" type="button">
+        <span>G</span> Continuar com Google
+      </button>
+
+      <div class="auth-divider"><span>ou use seu e-mail</span></div>
+
+      <form id="auth-form" class="auth-form">
+        <div id="auth-name-group" class="hidden">
+          <input type="text" id="auth-name" placeholder="Seu nome (ex: Ray)" autocomplete="name" />
+        </div>
+        <input type="email" id="auth-email" placeholder="Seu e-mail" autocomplete="email" required />
+        <input type="password" id="auth-password" placeholder="Sua senha (mín. 6 caracteres)" autocomplete="current-password" minlength="6" required />
+        <button id="auth-submit-btn" class="btn-add" type="submit">Entrar</button>
+      </form>
+
+      <button id="forgot-password-btn" class="btn-link" type="button">Esqueci minha senha</button>
+      <p id="auth-feedback" class="auth-feedback"></p>
+    </div>
+  </div>
 </body>
 </html>
+
