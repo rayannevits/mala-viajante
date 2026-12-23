@@ -1233,3 +1233,22 @@ body {
   background: #e63946;
   color: #ffffff;
 }
+
+.btn-room-danger {
+  border: none;
+  border-radius: 12px;
+  padding: 6px 11px;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 0.82rem;
+  cursor: pointer;
+  background: rgba(230, 57, 70, 0.9);
+  color: #ffffff;
+  transition: transform 0.15s, background 0.15s;
+  white-space: nowrap;
+}
+
+.btn-room-danger:hover {
+  background: #d62828;
+  transform: translateY(-1px);
+}

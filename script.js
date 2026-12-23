@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getDatabase, ref, set, get, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import { getDatabase, ref, set, get, remove, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 import {
   getAuth,
   GoogleAuthProvider,
@@ -136,6 +136,7 @@ const currentTripNameEl = document.getElementById("current-trip-name");
 const currentRoomLabel = document.getElementById("current-room-label");
 const editTripNameBtn = document.getElementById("edit-trip-name-btn");
 const copyLinkBtn = document.getElementById("copy-link-btn");
+const deleteTripBtn = document.getElementById("delete-trip-btn");
 const syncStatus = document.getElementById("sync-status");
 const savedTripsBox = document.getElementById("saved-trips-box");
 const savedTripsList = document.getElementById("saved-trips-list");
@@ -832,6 +833,43 @@ async function joinExistingRoom(rawCode, allowDirectOpen = false) {
   }
 }
 
+async function deleteCurrentRoom() {
+  if (!currentRoom) return;
+
+  const tripLabel = state.tripName || currentRoom;
+  const confirmed = confirm(
+    `Tem certeza que deseja excluir a viagem "${tripLabel}" (código ${currentRoom})?\n\nIsso vai apagar a lista para todo o grupo.`
+  );
+  if (!confirmed) return;
+
+  const codeToDelete = currentRoom;
+  clearDbListener();
+
+  try {
+    await remove(ref(db, `salas/${codeToDelete}`));
+    removeSavedTrip(codeToDelete);
+
+    currentRoom = "";
+    activeRoomBar.classList.add("hidden");
+    joinRoomCodeInput.value = "";
+
+    const url = new URL(window.location.href);
+    url.searchParams.delete("sala");
+    window.history.replaceState({}, "", url);
+
+    state = {
+      bagsConfig: { ...DEFAULT_BAGS_CONFIG },
+      items: []
+    };
+
+    syncStatus.textContent = `🗑️ Viagem "${tripLabel}" excluída com sucesso.`;
+    render();
+  } catch {
+    syncStatus.textContent = "⚠️ Não foi possível excluir a viagem agora. Tente novamente.";
+    subscribeToRoom(codeToDelete);
+  }
+}
+
 function switchMode(newMode) {
   mode = newMode;
   selectedBagFilter = "all";
@@ -1281,6 +1319,8 @@ copyLinkBtn.addEventListener("click", async () => {
   }
 });
 
+deleteTripBtn.addEventListener("click", deleteCurrentRoom);
+
 if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
@@ -1305,4 +1345,3 @@ onAuthStateChanged(auth, (user) => {
     connectPersonalData();
   }
 });
-
