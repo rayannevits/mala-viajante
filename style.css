@@ -240,7 +240,8 @@ body {
 
 .btn-room,
 .btn-copy,
-.btn-room-small {
+.btn-room-small,
+.btn-room-danger {
   border: none;
   border-radius: 12px;
   padding: 10px 16px;
@@ -249,7 +250,7 @@ body {
   cursor: pointer;
   background: #2b2d42;
   color: #ffffff;
-  transition: transform 0.15s;
+  transition: transform 0.15s, background 0.15s;
   white-space: nowrap;
 }
 
@@ -270,6 +271,18 @@ body {
   color: #064e3b;
   padding: 6px 12px;
   font-size: 0.84rem;
+}
+
+.btn-room-danger {
+  padding: 6px 11px;
+  font-size: 0.82rem;
+  background: rgba(230, 57, 70, 0.9);
+  color: #ffffff;
+}
+
+.btn-room-danger:hover {
+  background: #d62828;
+  transform: translateY(-1px);
 }
 
 .btn-room:hover,
@@ -315,6 +328,7 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
 }
 
 .sync-status {
@@ -323,6 +337,78 @@ body {
   font-size: 0.84rem !important;
   font-weight: 700;
   opacity: 0.98;
+}
+
+/* Lista de viagens em grupo salvas */
+.saved-trips-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.28);
+  text-align: left;
+}
+
+.saved-trips-title {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 800;
+  margin-bottom: 8px;
+  opacity: 0.95;
+}
+
+.saved-trips-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.saved-trip-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #2b2d42;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  padding: 5px 10px 5px 12px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s;
+}
+
+.saved-trip-chip:hover {
+  transform: translateY(-1px);
+}
+
+.saved-trip-chip.active {
+  background: #ffe66d;
+  border-color: #2b2d42;
+}
+
+.saved-trip-code {
+  font-size: 0.72rem;
+  opacity: 0.7;
+  font-weight: 700;
+}
+
+.saved-trip-remove {
+  border: none;
+  background: rgba(43, 45, 66, 0.12);
+  color: #2b2d42;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.saved-trip-remove:hover {
+  background: #e63946;
+  color: #ffffff;
 }
 
 /* Barra de progresso */
@@ -645,9 +731,21 @@ body {
   border-radius: var(--radius);
   padding: 20px;
   box-shadow: var(--shadow);
+  border: 2px solid transparent;
   border-top: 7px solid var(--cat-color);
   display: flex;
   flex-direction: column;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.category-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 18px 34px rgba(43, 45, 66, 0.14);
+  border-color: var(--cat-color);
+}
+
+.category-card:hover .category-badge {
+  transform: scale(1.06);
 }
 
 .category-header {
@@ -671,6 +769,7 @@ body {
   padding: 4px 10px;
   border-radius: 999px;
   white-space: nowrap;
+  transition: transform 0.2s ease;
 }
 
 .item-list {
@@ -1160,95 +1259,4 @@ body {
   .item-form {
     grid-template-columns: 1fr;
   }
-}
-
-/* Lista de viagens em grupo salvas */
-.saved-trips-box {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.28);
-  text-align: left;
-}
-
-.saved-trips-title {
-  display: block;
-  font-size: 0.82rem;
-  font-weight: 800;
-  margin-bottom: 8px;
-  opacity: 0.95;
-}
-
-.saved-trips-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.saved-trip-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(255, 255, 255, 0.92);
-  color: #2b2d42;
-  border: 2px solid transparent;
-  border-radius: 999px;
-  padding: 5px 10px 5px 12px;
-  font-family: inherit;
-  font-size: 0.82rem;
-  font-weight: 800;
-  cursor: pointer;
-  transition: transform 0.15s, border-color 0.15s;
-}
-
-.saved-trip-chip:hover {
-  transform: translateY(-1px);
-}
-
-.saved-trip-chip.active {
-  background: #ffe66d;
-  border-color: #2b2d42;
-}
-
-.saved-trip-code {
-  font-size: 0.72rem;
-  opacity: 0.7;
-  font-weight: 700;
-}
-
-.saved-trip-remove {
-  border: none;
-  background: rgba(43, 45, 66, 0.12);
-  color: #2b2d42;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  font-size: 0.85rem;
-  line-height: 1;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-}
-
-.saved-trip-remove:hover {
-  background: #e63946;
-  color: #ffffff;
-}
-
-.btn-room-danger {
-  border: none;
-  border-radius: 12px;
-  padding: 6px 11px;
-  font-family: inherit;
-  font-weight: 800;
-  font-size: 0.82rem;
-  cursor: pointer;
-  background: rgba(230, 57, 70, 0.9);
-  color: #ffffff;
-  transition: transform 0.15s, background 0.15s;
-  white-space: nowrap;
-}
-
-.btn-room-danger:hover {
-  background: #d62828;
-  transform: translateY(-1px);
 }
